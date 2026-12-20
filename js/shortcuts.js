@@ -1,4 +1,4 @@
-/* global ReoliStorage, ReoliIcons, showToast */
+/* global ReoliStorage, ReoliIcons, showToast, openShortcutContext, createShortcutTagEditor, initShortcutEditing, deleteShortcut */
 let reoliShortcuts = [];
 let reoliShortcutGroups = [];
 let activeShortcutTag = 'Todos';
@@ -13,6 +13,7 @@ let shortcutPopupReturnFocus = null;
 let pendingShortcutIcon = '';
 let editingShortcutIcon = '';
 let editingShortcutGroupId = null;
+let readShortcutEditorTags;
 let shortcutCustomizeMode = false;
 let shortcutPointerDrag = null;
 let shortcutDragGhost = null;
@@ -432,9 +433,9 @@ function createShortcutCard(shortcut) {
   card.addEventListener('auxclick', event => { if (event.button === 1) window.open(shortcut.url, '_blank'); });
   card.addEventListener('keydown', event => { if (event.key === 'Enter') open(event); });
   card.addEventListener('contextmenu', event => {
-    if (!shortcutCustomizeMode) return;
+    if (event.target.closest('button') || suppressShortcutClick) return;
     event.preventDefault();
-    openShortcutPopup(shortcut);
+    openShortcutContext(event, card, shortcut);
   });
   attachShortcutDrag(card, shortcut);
   return card;
@@ -615,11 +616,11 @@ function openShortcutPopup(shortcut = null) {
   editingShortcutIcon = shortcut?.iconUrl || '';
   editingShortcutGroupId = shortcut?.groupId || activeShortcutGroupId || null;
   pendingShortcutIcon = '';
-  document.getElementById('shortcut-popup-title').textContent = shortcut ? 'Editar atalho' : 'Novo atalho';
+  document.getElementById('shortcut-popup-title').textContent = shortcut?.id ? 'Editar atalho' : 'Novo atalho';
   document.getElementById('shortcut-id').value = shortcut?.id || '';
   document.getElementById('shortcut-name').value = shortcut?.name || '';
   document.getElementById('shortcut-url').value = shortcut?.url || '';
-  document.getElementById('shortcut-tags').value = shortcut?.tags?.join(', ') || '';
+  readShortcutEditorTags = createShortcutTagEditor(document.getElementById('shortcut-tag-editor'), shortcut?.tags || []);
   document.getElementById('shortcut-icon-url').value = shortcut?.iconUrl?.startsWith('http') ? shortcut.iconUrl : '';
   document.getElementById('shortcut-file').value = '';
   document.getElementById('shortcut-file-name').textContent = shortcut?.iconUrl?.startsWith('data:image') ? 'Imagem atual preservada' : 'Escolher imagem';
@@ -633,15 +634,6 @@ function closeShortcutPopup() {
   if (popup.matches(':popover-open')) popup.hidePopover();
   if (shortcutPopupReturnFocus?.isConnected) shortcutPopupReturnFocus.focus();
   shortcutPopupReturnFocus = null;
-}
-
-async function deleteShortcut(id) {
-  if (!confirm('Deseja realmente excluir este atalho?')) return;
-  reoliShortcuts = reoliShortcuts.filter(item => item.id !== id);
-  await saveReoliShortcuts();
-  renderShortcutFilters();
-  renderShortcuts();
-  showToast('Atalho excluído.');
 }
 
 function readShortcutImage(file) {
@@ -676,7 +668,7 @@ async function loadAndRecoverShortcuts() {
   } else if (legacy.length && current.length) {
     reoliShortcuts = mergeShortcutLists(legacy, current);
     recovered = reoliShortcuts.length > current.length;
-  } else if (!current.length || isReplacementDefaultList(current)) {
+  } else if (!Array.isArray(values.reolitab_shortcuts) || isReplacementDefaultList(current)) {
     reoliShortcuts = DEFAULT_SHORTCUTS.map(normalizeShortcut);
   } else {
     reoliShortcuts = current;
@@ -692,6 +684,7 @@ async function initShortcutsModule() {
   await loadAndRecoverShortcuts();
   renderShortcutFilters();
   setShortcutViewMode(shortcutViewMode);
+  initShortcutEditing();
   document.getElementById('add-shortcut-btn').addEventListener('click', () => openShortcutPopup());
   document.getElementById('customize-shortcuts-btn').addEventListener('click', () => setShortcutCustomizeMode(!shortcutCustomizeMode));
   document.getElementById('shortcut-group-back').addEventListener('click', () => openShortcutGroup(null));
@@ -735,7 +728,7 @@ async function initShortcutsModule() {
     const id = document.getElementById('shortcut-id').value;
     const name = document.getElementById('shortcut-name').value.trim();
     const url = normalizeShortcutUrl(document.getElementById('shortcut-url').value);
-    const tags = normalizeTags(document.getElementById('shortcut-tags').value);
+    const tags = readShortcutEditorTags();
     const typedIcon = document.getElementById('shortcut-icon-url').value.trim();
     const iconUrl = pendingShortcutIcon || normalizeShortcutIcon(typedIcon) || editingShortcutIcon || null;
     const error = document.getElementById('shortcut-form-error');
@@ -749,6 +742,7 @@ async function initShortcutsModule() {
     if (index >= 0) reoliShortcuts[index] = next;
     else reoliShortcuts.push(next);
     await saveReoliShortcuts();
+    if (!id && activeShortcutTag !== 'Todos' && !next.tags.includes(activeShortcutTag)) activeShortcutTag = 'Todos';
     renderShortcutFilters();
     renderShortcuts();
     closeShortcutPopup();

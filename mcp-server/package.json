@@ -1,0 +1,12 @@
+{
+  "name": "newtab-chrome-mcp",
+  "version": "1.0.0",
+  "description": "Servidor MCP local para gerenciar e customizar favoritos do Chrome via extensão NewTab-Chrome.",
+  "main": "index.js",
+  "bin": {
+    "newtab-chrome-mcp": "./index.js"
+  },
+  "scripts": {
+    "start": "node index.js"
+  }
+}

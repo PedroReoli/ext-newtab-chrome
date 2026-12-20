@@ -1,4 +1,4 @@
-/* global initShortcutsModule, initAutomationsModule, initThemesModule, initBackupModule, clearShortcutSelection */
+/* global initShortcutsModule, initBookmarksModule, initAutomationsModule, initThemesModule, initBackupModule, clearShortcutSelection */
 function showToast(message) {
   const region = document.getElementById('toast-region');
   const toast = document.createElement('div');
@@ -35,16 +35,16 @@ function initNavigation() {
     tabs[next].click();
   });
   const hash = location.hash.replace('#', '');
-  const target = ['shortcuts', 'automations', 'settings'].includes(hash) ? `${hash}-view` : 'shortcuts-view';
+  const target = ['shortcuts', 'bookmarks', 'automations', 'settings'].includes(hash) ? `${hash}-view` : 'shortcuts-view';
   activateView(target, false);
 }
 
 function initKeyboardSupport() {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && typeof clearShortcutSelection === 'function') clearShortcutSelection();
-    if (event.altKey && ['1', '2', '3'].includes(event.key)) {
+    if (event.altKey && ['1', '2', '3', '4'].includes(event.key)) {
       event.preventDefault();
-      const targets = ['shortcuts-view', 'automations-view', 'settings-view'];
+      const targets = ['shortcuts-view', 'bookmarks-view', 'automations-view', 'settings-view'];
       activateView(targets[Number(event.key) - 1]);
     }
   });
@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initKeyboardSupport();
   try {
     await initThemesModule();
-    await Promise.all([initShortcutsModule(), initAutomationsModule()]);
+    await Promise.all([initShortcutsModule(), initBookmarksModule(), initAutomationsModule()]);
     initBackupModule();
   } catch (error) {
     console.error(error);

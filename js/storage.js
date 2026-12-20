@@ -7,7 +7,9 @@
     reolitab_automation_groups: [],
     reolitab_automation_history: [],
     reolitab_automations_enabled: true,
-    reolitab_theme: 'obsidian'
+    reolitab_theme: 'obsidian',
+    reolitab_bookmark_customizations: {},
+    reolitab_mcp_config: { enabled: true, url: 'ws://127.0.0.1:47832', token: '' }
   };
 
   function hasChromeStorage() {

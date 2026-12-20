@@ -78,6 +78,37 @@
 .shortcut-file-field .button { justify-self: start; }
 .shortcut-file-field input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
+.shortcut-context, .shortcut-import {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 16px 48px rgb(0 0 0 / .35);
+}
+.shortcut-context { position: fixed; inset: auto; width: min(230px, calc(100vw - 16px)); margin: 0; padding: 6px; }
+.shortcut-context > strong { display: block; padding: 6px 8px; overflow: hidden; color: var(--text-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.shortcut-context-action { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 35px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; }
+.shortcut-context-action:hover { background: var(--panel-strong); }
+.shortcut-context-action.danger { color: var(--danger); }
+.shortcut-context-action.danger:hover { background: var(--danger-soft); }
+
+.shortcut-tag-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+.shortcut-tag-entry .button { min-height: 44px; padding-inline: 10px; }
+.shortcut-tag-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.shortcut-tag-chips:empty { margin: 0; }
+.shortcut-tag-chips .tag-pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.shortcut-tag-chips svg { flex-shrink: 0; }
+
+.shortcut-import { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px; }
+.shortcut-import::backdrop { background: rgb(0 0 0 / .5); }
+.shortcut-import h2 { margin: 0 0 12px; font-size: 18px; }
+.shortcut-import textarea, .shortcut-import-card input[type="text"] { width: 100%; min-width: 0; padding: 8px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.shortcut-import textarea { min-height: 130px; resize: vertical; }
+#shortcut-import-cards { display: grid; gap: 6px; max-height: min(42dvh, 340px); padding: 4px; overflow: auto; margin-bottom: 10px; }
+.shortcut-import-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 7px; border: 1px solid var(--border); border-radius: 8px; }
+.shortcut-import-card small { display: block; margin-top: 4px; color: var(--text-muted); overflow-wrap: anywhere; }
+.shortcut-import .popup-actions { margin-top: 12px; }
+
 @media (max-width: 640px) {
   .shortcuts-toolbar { align-items: stretch; flex-direction: column; }
   .shortcut-selection-bar { align-items: stretch; flex-direction: column; }

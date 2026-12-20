@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Nova Guia",
-  "version": "58.0.0",
+  "version": "59.0.0",
   "description": "Nova guia para organizar atalhos, grupos e automações de páginas.",
-  "permissions": ["alarms", "storage", "tabs"],
+  "permissions": ["alarms", "storage", "tabs", "bookmarks"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
   "background": { "service_worker": "background.js" },
   "chrome_url_overrides": { "newtab": "index.html" }
 }

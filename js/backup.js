@@ -1,5 +1,5 @@
 /* global ReoliStorage, showToast, renderShortcuts, renderAutomations, syncAutomationSchedules */
-const BACKUP_KEYS = ['reolitab_shortcuts', 'reolitab_shortcut_groups', 'reolitab_automations', 'reolitab_automation_groups', 'reolitab_automation_history', 'reolitab_automations_enabled', 'reolitab_theme'];
+const BACKUP_KEYS = ['reolitab_shortcuts', 'reolitab_shortcut_groups', 'reolitab_automations', 'reolitab_automation_groups', 'reolitab_automation_history', 'reolitab_automations_enabled', 'reolitab_theme', 'reolitab_bookmark_customizations'];
 
 function validateBackup(data) {
   if (!data || typeof data !== 'object' || data.schemaVersion !== 1 || typeof data.values !== 'object') return false;
@@ -13,7 +13,7 @@ function validateBackup(data) {
 
 async function exportExtensionBackup() {
   const values = await ReoliStorage.get(BACKUP_KEYS);
-  const payload = { product: 'Nova Guia', schemaVersion: 1, extensionVersion: '58.0.0', exportedAt: new Date().toISOString(), values };
+  const payload = { product: 'Nova Guia', schemaVersion: 1, extensionVersion: '59.0.0', exportedAt: new Date().toISOString(), values };
   const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a'); link.href = url; link.download = `Nova-Guia-backup-${new Date().toISOString().slice(0, 10)}.json`; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
