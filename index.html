@@ -25,48 +25,64 @@
 
   <main class="app-main">
     <section id="shortcuts-view" class="view-panel active" role="tabpanel">
-      <header class="view-heading"><div><p class="section-kicker">Acesso rápido</p><h1>Seus atalhos</h1><p>Cole links com Ctrl+V ou use Shift/Ctrl + clique para selecionar atalhos.</p></div><div class="heading-actions"><button id="customize-shortcuts-btn" class="button button-secondary shortcut-customize-button" type="button" aria-pressed="false">Personalizar</button><button id="paste-shortcuts-btn" class="button button-secondary" type="button">Colar links</button><button id="add-shortcut-btn" class="button button-primary" type="button">Novo atalho</button></div></header>
       <div id="shortcut-group-context" class="shortcut-group-context" hidden><button id="shortcut-group-back" class="button button-secondary" type="button">← Todos os atalhos</button><strong id="shortcut-group-name"></strong></div>
       <div class="shortcuts-toolbar panel">
-        <div id="tag-filters-bar" class="tag-filters-bar" aria-label="Filtrar atalhos por tag"></div>
-        <div class="shortcuts-view-modes" role="group" aria-label="Modo de visualização">
-          <button class="shortcut-mode-button active" type="button" data-mode="grid" aria-label="Grade padrão" title="Grade padrão"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
-          <button class="shortcut-mode-button" type="button" data-mode="compact" aria-label="Grade compacta" title="Grade compacta"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="4" height="4"/><rect x="10" y="3" width="4" height="4"/><rect x="17" y="3" width="4" height="4"/><rect x="3" y="10" width="4" height="4"/><rect x="10" y="10" width="4" height="4"/><rect x="17" y="10" width="4" height="4"/><rect x="3" y="17" width="4" height="4"/><rect x="10" y="17" width="4" height="4"/><rect x="17" y="17" width="4" height="4"/></svg></button>
-          <button class="shortcut-mode-button" type="button" data-mode="table" aria-label="Modo lista" title="Modo lista"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+        <div class="tag-filters-wrap">
+          <div id="tag-filters-bar" class="tag-filters-bar" aria-label="Filtrar atalhos por tag"></div>
+          <button id="quick-new-tag-btn" class="tag-pill tag-add-pill" type="button" title="Criar nova tag" aria-label="Criar nova tag"><span data-reoli-icon="plus" data-icon-size="13"></span><span>Tag</span></button>
+          <button id="manage-tags-btn" class="icon-button icon-button-sm tag-manage-btn" type="button" title="Customizar tags existentes" aria-label="Customizar tags existentes"><span data-reoli-icon="tag" data-icon-size="14"></span></button>
+          <form id="quick-new-tag-form" class="quick-new-tag-form" hidden>
+            <input id="quick-new-tag-input" type="text" maxlength="32" placeholder="Nome da tag…" aria-label="Nome da nova tag">
+            <button class="icon-button icon-button-sm" type="submit" aria-label="Salvar tag" title="Salvar tag"><span data-reoli-icon="check" data-icon-size="14"></span></button>
+            <button id="quick-new-tag-cancel" class="icon-button icon-button-sm" type="button" aria-label="Cancelar" title="Cancelar"><span data-reoli-icon="x" data-icon-size="14"></span></button>
+          </form>
+        </div>
+        <div class="shortcuts-toolbar-right">
+          <div class="shortcuts-view-modes" role="group" aria-label="Modo de visualização">
+            <button class="shortcut-mode-button active" type="button" data-mode="grid" aria-label="Grade padrão" title="Grade padrão"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+            <button class="shortcut-mode-button" type="button" data-mode="compact" aria-label="Grade compacta" title="Grade compacta"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="4" height="4" rx="1"/><rect x="10" y="3" width="4" height="4" rx="1"/><rect x="17" y="3" width="4" height="4" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="17" y="10" width="4" height="4" rx="1"/><rect x="3" y="17" width="4" height="4" rx="1"/><rect x="10" y="17" width="4" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/></svg></button>
+            <button class="shortcut-mode-button" type="button" data-mode="tiles" aria-label="Blocos grandes" title="Blocos grandes"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></button>
+            <button class="shortcut-mode-button" type="button" data-mode="minimal" aria-label="Modo minimalista (ícones)" title="Modo minimalista (ícones)"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/></svg></button>
+          </div>
+          <div class="heading-actions shortcut-icon-actions">
+            <button id="customize-shortcuts-btn" class="icon-button shortcut-customize-button" type="button" aria-pressed="false" aria-label="Personalizar atalhos" title="Personalizar atalhos"><span data-reoli-icon="sliders" data-icon-size="16"></span></button>
+            <button id="paste-shortcuts-btn" class="icon-button" type="button" aria-label="Colar links" title="Colar links (Ctrl+V)"><span data-reoli-icon="clipboard" data-icon-size="16"></span></button>
+            <button id="add-shortcut-btn" class="icon-button icon-button-primary" type="button" aria-label="Novo atalho" title="Novo atalho"><span data-reoli-icon="plus" data-icon-size="17"></span></button>
+          </div>
         </div>
       </div>
-      <div id="shortcut-selection-bar" class="shortcut-selection-bar panel" hidden><strong id="shortcut-selection-count">0 selecionados</strong><span>Arraste o lote para reordenar ou criar um grupo.</span><button id="create-shortcut-group-btn" class="button button-primary" type="button">Criar grupo</button><button id="clear-shortcut-selection-btn" class="button button-secondary" type="button">Limpar seleção</button></div>
+      <div id="shortcut-selection-bar" class="shortcut-selection-bar panel" hidden>
+        <strong id="shortcut-selection-count">0 selecionados</strong>
+        <span>Arraste para reordenar, crie um grupo ou aplique uma tag.</span>
+        <div class="selection-tag-quick">
+          <input id="selection-tag-input" type="text" maxlength="32" placeholder="Tag para seleção…" aria-label="Tag para atalhos selecionados">
+          <button id="apply-selection-tag-btn" class="button button-secondary" type="button">Aplicar tag</button>
+        </div>
+        <button id="create-shortcut-group-btn" class="button button-primary" type="button">Criar grupo</button>
+        <button id="clear-shortcut-selection-btn" class="button button-secondary" type="button">Limpar</button>
+      </div>
       <div id="shortcuts-grid" class="shortcuts-grid" aria-live="polite"></div>
     </section>
 
     <section id="bookmarks-view" class="view-panel" role="tabpanel" hidden>
-      <header class="view-heading">
-        <div>
-          <p class="section-kicker">Sincronizado com o Chrome</p>
-          <h1>Favoritos e pastas</h1>
-          <p>Crie subpastas, reorganize arrastando e personalize ícones, cores e tags.</p>
+      <div class="bookmarks-topbar panel">
+        <div class="bookmarks-topbar-left">
+          <h1>Favoritos</h1>
+          <nav id="bookmarks-breadcrumbs" class="bookmarks-breadcrumbs" aria-label="Caminho da pasta"></nav>
         </div>
-        <div class="heading-actions">
-          <span id="mcp-status-pill" class="mcp-status-pill" data-state="disconnected" title="Status da ponte MCP para IAs externas">MCP: offline</span>
-          <button id="add-bookmark-folder-btn" class="button button-secondary" type="button">Nova pasta</button>
-          <button id="add-bookmark-btn" class="button button-primary" type="button">Novo favorito</button>
+        <div class="bookmarks-topbar-right">
+          <label class="search-field bookmarks-search-field">
+            <span class="sr-only">Buscar favoritos</span>
+            <input id="bookmarks-search" type="search" placeholder="Buscar título, URL ou tag…">
+          </label>
+          <button id="mcp-status-pill" class="mcp-status-pill" type="button" data-state="disconnected" popovertarget="mcp-quick-popup" title="Configurar e conectar MCP">MCP: offline</button>
+          <button id="add-bookmark-folder-btn" class="button button-secondary button-compact" type="button"><span data-reoli-icon="folder" data-icon-size="14"></span><span>Pasta</span></button>
+          <button id="add-bookmark-btn" class="button button-primary button-compact" type="button"><span data-reoli-icon="plus" data-icon-size="14"></span><span>Favorito</span></button>
         </div>
-      </header>
-      <div class="bookmarks-toolbar panel">
-        <nav id="bookmarks-breadcrumbs" class="bookmarks-breadcrumbs" aria-label="Caminho da pasta"></nav>
-        <label class="search-field bookmarks-search-field">
-          <span class="sr-only">Buscar favoritos</span>
-          <input id="bookmarks-search" type="search" placeholder="Buscar por título, URL ou tag…">
-        </label>
       </div>
       <div class="bookmarks-layout">
-        <aside class="panel bookmarks-tree-panel" aria-label="Árvore de pastas">
-          <div class="bookmarks-tree-header">
-            <h2>Pastas</h2>
-          </div>
-          <div id="bookmarks-tree" class="bookmarks-tree" role="tree"></div>
-        </aside>
         <section class="bookmarks-content" aria-label="Itens da pasta">
+          <div id="bookmarks-summary" class="bookmarks-summary"></div>
           <div id="bookmarks-list" class="bookmarks-list" aria-live="polite"></div>
         </section>
       </div>
@@ -75,7 +91,77 @@
     <section id="automations-view" class="view-panel" role="tabpanel" hidden>
       <header class="view-heading"><div><p class="section-kicker">Agendador</p><h1>Automações de páginas</h1><p>Veja o que vai abrir, quando e em qual estado.</p></div><label class="master-switch"><input id="automations-master-toggle" type="checkbox" checked><span aria-hidden="true"></span><strong id="master-toggle-label">Tudo ativo</strong></label></header>
       <div class="automations-layout">
-        <section class="automation-list-panel panel" aria-label="Automações cadastradas"><div class="automation-list-header"><div><h2>Agenda</h2><p id="automation-summary">Nenhuma automação</p></div><div class="automation-list-tools"><label><span>Ordenar</span><select id="automation-sort"><option value="next">Próxima execução</option><option value="status">Estado</option><option value="name">Nome</option></select></label><button id="clear-history-btn" class="automation-icon-button" type="button" aria-label="Limpar histórico" title="Limpar histórico" data-reoli-icon="eraser"></button></div></div><div id="automations-list" class="automations-list" aria-live="polite"></div></section>
+        <section class="automation-list-panel panel" aria-label="Automações cadastradas">
+          <div class="automation-list-header">
+            <div class="automation-header-left">
+              <label class="automation-select-all" title="Selecionar todas as automações">
+                <input id="automation-select-all" type="checkbox" aria-label="Selecionar todas as automações">
+              </label>
+              <div><h2>Agenda</h2><p id="automation-summary">Nenhuma automação</p></div>
+            </div>
+            <div class="automation-list-tools"><label><span>Ordenar</span><select id="automation-sort"><option value="next">Próxima execução</option><option value="status">Estado</option><option value="name">Nome</option></select></label><button id="clear-history-btn" class="automation-icon-button" type="button" aria-label="Limpar histórico" title="Limpar histórico" data-reoli-icon="eraser"></button></div>
+          </div>
+          <div id="automation-selection-bar" class="automation-selection-bar" hidden>
+            <div class="automation-selection-top">
+              <strong id="automation-selection-count">0 selecionadas</strong>
+              <div class="automation-bulk-actions">
+                <button id="bulk-enable-automations-btn" class="button button-secondary button-xs" type="button"><span data-reoli-icon="play" data-icon-size="13"></span><span>Ativar</span></button>
+                <button id="bulk-disable-automations-btn" class="button button-secondary button-xs" type="button"><span data-reoli-icon="pause" data-icon-size="13"></span><span>Pausar</span></button>
+                <button id="bulk-test-automations-btn" class="button button-secondary button-xs" type="button"><span data-reoli-icon="externalLink" data-icon-size="13"></span><span>Testar</span></button>
+                <button id="bulk-delete-automations-btn" class="button button-danger button-xs" type="button"><span data-reoli-icon="trash" data-icon-size="13"></span><span>Excluir</span></button>
+                <button id="bulk-clear-automations-btn" class="icon-button icon-button-sm" type="button" aria-label="Limpar seleção" title="Limpar seleção"><span data-reoli-icon="x" data-icon-size="14"></span></button>
+              </div>
+            </div>
+            <div class="automation-bulk-edit-grid">
+              <div class="bulk-edit-group">
+                <label class="bulk-field">
+                  <span>Horário</span>
+                  <input id="bulk-time-input" type="time" aria-label="Novo horário em massa">
+                </label>
+                <button id="bulk-apply-time-btn" class="button button-secondary button-xs" type="button">Aplicar</button>
+              </div>
+              <div class="bulk-edit-group">
+                <label class="bulk-field">
+                  <span>Grupo</span>
+                  <select id="bulk-group-automations-select" aria-label="Mover selecionadas para grupo">
+                    <option value="__pick__">Escolher…</option>
+                  </select>
+                </label>
+                <input id="bulk-new-group-input" class="bulk-new-group-input" type="text" maxlength="40" placeholder="Nome do grupo…" hidden aria-label="Nome do novo grupo">
+                <button id="bulk-apply-group-btn" class="button button-secondary button-xs" type="button">Aplicar</button>
+              </div>
+              <div class="bulk-edit-group">
+                <label class="bulk-field">
+                  <span>Aba</span>
+                  <select id="bulk-open-active-select" aria-label="Modo de abertura da aba">
+                    <option value="true">1º plano</option>
+                    <option value="false">2º plano</option>
+                  </select>
+                </label>
+                <button id="bulk-apply-open-active-btn" class="button button-secondary button-xs" type="button">Aplicar</button>
+              </div>
+            </div>
+            <div class="automation-bulk-days-row">
+              <select id="bulk-recurrence-select" aria-label="Recorrência em massa">
+                <option value="weekdays">Seg a Sex</option>
+                <option value="daily">Todos os dias</option>
+                <option value="custom">Personalizado</option>
+                <option value="once">Uma vez</option>
+              </select>
+              <div id="bulk-days-picker" class="day-picker bulk-day-picker" aria-label="Dias da semana em massa">
+                <label><input type="checkbox" value="1" checked><span>Seg</span></label>
+                <label><input type="checkbox" value="2" checked><span>Ter</span></label>
+                <label><input type="checkbox" value="3" checked><span>Qua</span></label>
+                <label><input type="checkbox" value="4" checked><span>Qui</span></label>
+                <label><input type="checkbox" value="5" checked><span>Sex</span></label>
+                <label><input type="checkbox" value="6"><span>Sáb</span></label>
+                <label><input type="checkbox" value="0"><span>Dom</span></label>
+              </div>
+              <button id="bulk-apply-schedule-btn" class="button button-primary button-xs" type="button">Aplicar dias</button>
+            </div>
+          </div>
+          <div id="automations-list" class="automations-list" aria-live="polite"></div>
+        </section>
         <form id="automation-form" class="automation-form panel" novalidate>
           <div class="panel-heading"><div><h2 id="automation-form-title">Nova automação</h2><p>Configure página, horário e recorrência.</p></div><button id="cancel-automation-edit-btn" class="automation-icon-button" type="button" aria-label="Cancelar edição" title="Cancelar edição" data-reoli-icon="x" hidden></button></div><input id="automation-id" type="hidden">
           <label class="field"><span>Nome</span><input id="automation-name" type="text" maxlength="80" placeholder="Ex.: Abrir painel do trabalho" required></label>
@@ -119,18 +205,71 @@
     </section>
   </main>
 
-  <aside id="shortcut-popup" class="editor-popup" popover aria-labelledby="shortcut-popup-title">
-    <header class="popup-header"><h2 id="shortcut-popup-title">Novo atalho</h2><button id="close-shortcut-popup-btn" class="icon-button" type="button" aria-label="Fechar">×</button></header>
+  <aside id="shortcut-popup" class="editor-popup shortcut-drawer" popover aria-labelledby="shortcut-popup-title">
+    <header class="popup-header">
+      <div class="drawer-title-group">
+        <h2 id="shortcut-popup-title">Novo atalho</h2>
+      </div>
+      <button id="close-shortcut-popup-btn" class="icon-button" type="button" aria-label="Fechar">×</button>
+    </header>
+    <div class="shortcut-drawer-preview" aria-hidden="true">
+      <div class="shortcut-preview-card">
+        <span class="shortcut-icon-wrapper">
+          <img id="shortcut-preview-img" class="shortcut-icon" alt="" hidden>
+          <span id="shortcut-preview-fallback" class="shortcut-fallback-icon">A</span>
+        </span>
+        <strong id="shortcut-preview-name" class="shortcut-title">Novo atalho</strong>
+        <small id="shortcut-preview-domain" class="shortcut-preview-domain">exemplo.com</small>
+      </div>
+    </div>
     <form id="shortcut-form">
       <input id="shortcut-id" type="hidden">
-      <label class="field"><span>Nome</span><input id="shortcut-name" type="text" maxlength="60" required></label>
+      <label class="field"><span>Nome</span><input id="shortcut-name" type="text" maxlength="60" placeholder="Ex.: GitHub" required></label>
       <label class="field"><span>Endereço</span><input id="shortcut-url" type="url" placeholder="https://exemplo.com" required></label>
       <div id="shortcut-tag-editor"></div>
-      <label class="field"><span>URL do ícone <small>(opcional)</small></span><input id="shortcut-icon-url" type="url" placeholder="https://exemplo.com/logo.png"></label>
-      <label class="shortcut-file-field"><span>Ou use uma imagem do computador</span><span id="shortcut-file-name" class="button button-secondary">Escolher imagem</span><input id="shortcut-file" type="file" accept="image/*"></label>
+      <section class="drawer-icon-section" aria-label="Ícone e imagem">
+        <div class="drawer-section-head">
+          <span>Ícone do atalho</span>
+          <button id="shortcut-clear-icon-btn" class="text-button" type="button" hidden>Usar padrão</button>
+        </div>
+        <div id="shortcut-domain-icons" class="shortcut-icon-suggestions" hidden></div>
+        <div class="shortcut-icon-tools">
+          <button id="shortcut-paste-image-btn" class="button button-secondary button-compact" type="button" title="Colar imagem da área de transferência (Ctrl+V)"><span data-reoli-icon="clipboard" data-icon-size="14"></span><span>Colar imagem</span></button>
+          <label class="button button-secondary button-compact shortcut-file-trigger"><span data-reoli-icon="image" data-icon-size="14"></span><span id="shortcut-file-name">Arquivo</span><input id="shortcut-file" type="file" accept="image/*"></label>
+        </div>
+        <div class="shortcut-icon-search-box">
+          <div class="shortcut-icon-search-row">
+            <input id="shortcut-icon-search-input" type="search" placeholder="Buscar ícone (ex: youtube, code, ai)…" aria-label="Buscar ícone">
+            <button id="shortcut-icon-search-btn" class="icon-button icon-button-sm" type="button" aria-label="Buscar ícones" title="Buscar ícones"><span data-reoli-icon="search" data-icon-size="15"></span></button>
+            <a id="shortcut-google-images-link" class="icon-button icon-button-sm" href="https://www.google.com/search?tbm=isch&q=logo+icon" target="_blank" rel="noopener" aria-label="Buscar no Google Imagens" title="Abrir Google Imagens"><span data-reoli-icon="externalLink" data-icon-size="15"></span></a>
+          </div>
+          <div id="shortcut-icon-search-results" class="shortcut-icon-search-results" hidden></div>
+        </div>
+        <label class="field"><span>URL da imagem <small>(opcional — ou cole uma imagem com Ctrl+V)</small></span><input id="shortcut-icon-url" type="url" placeholder="https://exemplo.com/logo.png"></label>
+      </section>
       <p id="shortcut-form-error" class="form-error" role="alert" hidden></p>
       <div class="popup-actions"><button id="cancel-shortcut-popup-btn" class="button button-secondary" type="button">Cancelar</button><button class="button button-primary" type="submit">Salvar atalho</button></div>
     </form>
+  </aside>
+  <aside id="mcp-quick-popup" class="editor-popup mcp-quick-popup" popover aria-labelledby="mcp-quick-title">
+    <header class="popup-header">
+      <h2 id="mcp-quick-title">Ponte MCP</h2>
+      <button id="close-mcp-quick-btn" class="icon-button" type="button" aria-label="Fechar">×</button>
+    </header>
+    <div class="mcp-quick-body">
+      <p id="mcp-quick-status-text" class="mcp-quick-status">Status: offline</p>
+      <p class="mcp-quick-hint">Conecte seu cliente MCP (Antigravity, Claude, Cursor) aos favoritos do Chrome ao vivo.</p>
+      <div class="mcp-quick-actions">
+        <button id="mcp-quick-reconnect-btn" class="button button-primary button-compact" type="button"><span data-reoli-icon="refresh" data-icon-size="14"></span><span>Reconectar</span></button>
+        <button id="mcp-quick-copy-btn" class="button button-secondary button-compact" type="button"><span data-reoli-icon="copy" data-icon-size="14"></span><span>Copiar config JSON</span></button>
+      </div>
+      <div class="mcp-quick-steps">
+        <span><strong>1.</strong> Copie a config JSON acima e cole no seu cliente MCP.</span>
+        <span><strong>2.</strong> O cliente iniciará <code>mcp-server/index.js</code> automaticamente.</span>
+        <span><strong>3.</strong> Clique em Reconectar se já estiver rodando.</span>
+      </div>
+      <button id="mcp-open-settings-btn" class="text-button" type="button">Abrir configurações avançadas →</button>
+    </div>
   </aside>
   <aside id="shortcut-context" class="shortcut-context" popover aria-labelledby="shortcut-context-title">
     <strong id="shortcut-context-title"></strong>
@@ -149,6 +288,21 @@
     </form>
   </dialog>
   <aside id="shortcut-group-popup" class="editor-popup group-editor-popup" popover aria-labelledby="shortcut-group-popup-title"><header class="popup-header"><h2 id="shortcut-group-popup-title">Novo grupo</h2><button id="close-shortcut-group-popup-btn" class="icon-button" type="button" aria-label="Fechar">×</button></header><form id="shortcut-group-form"><input id="shortcut-group-id" type="hidden"><label class="field"><span>Nome do grupo</span><input id="shortcut-group-input" type="text" maxlength="40" placeholder="Ex.: Trabalho" required></label><p id="shortcut-group-help">Os atalhos selecionados serão movidos para este grupo.</p><div class="popup-actions"><button id="cancel-shortcut-group-popup-btn" class="button button-secondary" type="button">Cancelar</button><button class="button button-primary" type="submit">Salvar grupo</button></div></form></aside>
+  <aside id="tag-manager-popup" class="editor-popup shortcut-drawer" popover aria-labelledby="tag-manager-title">
+    <header class="popup-header">
+      <h2 id="tag-manager-title">Customizar tags</h2>
+      <button id="close-tag-manager-btn" class="icon-button" type="button" aria-label="Fechar">×</button>
+    </header>
+    <div class="tag-manager-body">
+      <p class="tag-manager-hint">Renomeie, escolha cores, reordene ou remova qualquer tag (inclusive as padrão).</p>
+      <form id="tag-manager-add-form" class="tag-manager-add-form">
+        <input id="tag-manager-new-name" type="text" maxlength="32" placeholder="Nova tag…" aria-label="Nome da nova tag" required>
+        <input id="tag-manager-new-color" type="color" value="#4c8dff" aria-label="Cor da nova tag" title="Cor da tag">
+        <button class="button button-primary button-compact" type="submit">Criar</button>
+      </form>
+      <div id="tag-manager-list" class="tag-manager-list" aria-live="polite"></div>
+    </div>
+  </aside>
   <aside id="bookmark-popup" class="editor-popup" popover aria-labelledby="bookmark-popup-title">
     <header class="popup-header"><h2 id="bookmark-popup-title">Novo favorito</h2><button id="close-bookmark-popup-btn" class="icon-button" type="button" aria-label="Fechar">×</button></header>
     <form id="bookmark-form">

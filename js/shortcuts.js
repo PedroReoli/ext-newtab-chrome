@@ -21,8 +21,12 @@ let shortcutDragGhost = null;
 const LEGACY_SHORTCUTS_KEY = 'custom_newtab_shortcuts';
 const LEGACY_VIEW_KEY = 'custom_newtab_shortcuts_view_mode';
 const LEGACY_TAG_ORDER_KEY = 'custom_newtab_tag_order';
+const CUSTOM_TAGS_KEY = 'reolitab_custom_tags';
+const TAG_META_KEY = 'reolitab_tag_meta';
 const REPLACEMENT_DEFAULT_IDS = ['youtube', 'github', 'chatgpt', 'canva'];
-const VALID_SHORTCUT_MODES = ['grid', 'compact', 'table'];
+const VALID_SHORTCUT_MODES = ['grid', 'compact', 'tiles', 'minimal'];
+let reoliCustomTags = [];
+let reoliTagMeta = {};
 
 const DEFAULT_SHORTCUTS = [
   { id: '1', name: 'YouTube', url: 'https://www.youtube.com/', tags: ['Mídia'] },
@@ -72,7 +76,7 @@ function normalizeShortcut(item, index = 0) {
     id: String(item.id || `recovered-${Date.now()}-${index}`),
     name,
     url,
-    tags: tags.length ? tags : ['Geral'],
+    tags: Array.isArray(item.tags) ? tags : (tags.length ? tags : ['Geral']),
     iconUrl: normalizeShortcutIcon(item.iconUrl || item.customIcon) || null,
     groupId: item.groupId ? String(item.groupId) : null
   };
@@ -190,8 +194,8 @@ function shortcutIdsForDrag(id) {
 }
 
 function clearShortcutDragIndicators() {
-  document.querySelectorAll('.dragging, .drop-before, .drop-after, .drop-group, .drop-end').forEach(item => {
-    item.classList.remove('dragging', 'drop-before', 'drop-after', 'drop-group', 'drop-end');
+  document.querySelectorAll('.dragging, .drop-before, .drop-after, .drop-group, .drop-end, .drop-tag').forEach(item => {
+    item.classList.remove('dragging', 'drop-before', 'drop-after', 'drop-group', 'drop-end', 'drop-tag');
   });
   document.getElementById('shortcuts-grid')?.classList.remove('is-dragging');
 }
@@ -226,12 +230,9 @@ function createShortcutDragGhost(x = -9999, y = -9999) {
   return ghost;
 }
 
-function shortcutDropPosition(card, clientX, clientY) {
+function shortcutDropPosition(card, clientX) {
   const rect = card.getBoundingClientRect();
-  const tableMode = document.getElementById('shortcuts-grid').classList.contains('mode-table');
-  return tableMode
-    ? (clientY < rect.top + rect.height / 2 ? 'before' : 'after')
-    : (clientX < rect.left + rect.width / 2 ? 'before' : 'after');
+  return clientX < rect.left + rect.width / 2 ? 'before' : 'after';
 }
 
 function markShortcutDropTarget(card, position) {
@@ -275,8 +276,36 @@ async function moveDraggedShortcutsToGroup(group) {
   await saveShortcutDrop(`${movedIds.length} atalho${movedIds.length === 1 ? '' : 's'} movido${movedIds.length === 1 ? '' : 's'} para ${group.name}.`);
 }
 
+async function moveShortcutIdsToTag(ids, targetTag, keepCurrent = false) {
+  const movedIds = [...ids];
+  if (!movedIds.length || !targetTag || targetTag === 'Todos') return;
+  addCustomTagToCatalog(targetTag);
+  movedIds.forEach(id => {
+    const item = reoliShortcuts.find(shortcut => shortcut.id === id);
+    if (!item) return;
+    let nextTags = [...item.tags];
+    if (!keepCurrent && activeShortcutTag !== 'Todos' && activeShortcutTag !== targetTag) {
+      nextTags = nextTags.filter(t => t !== activeShortcutTag);
+    }
+    if (targetTag !== 'Geral') {
+      nextTags = nextTags.filter(t => t !== 'Geral');
+    }
+    if (nextTags.length < 12 && !nextTags.some(t => t.toLocaleLowerCase('pt-BR') === targetTag.toLocaleLowerCase('pt-BR'))) {
+      nextTags.push(targetTag);
+    }
+    item.tags = nextTags;
+  });
+  clearShortcutSelection();
+  await saveReoliShortcuts();
+  renderShortcutFilters();
+  renderShortcuts();
+  showToast(`${movedIds.length} atalho${movedIds.length === 1 ? '' : 's'} movido${movedIds.length === 1 ? '' : 's'} para "${targetTag}".`);
+}
+
 function pointerDropTarget(clientX, clientY) {
   const element = document.elementFromPoint(clientX, clientY);
+  const tagPill = element?.closest('.tag-pill[data-tag]');
+  if (tagPill) return { type: 'tag', element: tagPill, tag: tagPill.dataset.tag };
   const group = element?.closest('.shortcut-group-card');
   if (group) return { type: 'group', element: group, groupId: group.dataset.groupId };
   const card = element?.closest('.shortcut-card[data-shortcut-id]');
@@ -288,12 +317,13 @@ function pointerDropTarget(clientX, clientY) {
 }
 
 function updatePointerDropTarget(clientX, clientY) {
-  document.querySelectorAll('.drop-before, .drop-after, .drop-group, .drop-end').forEach(item => item.classList.remove('drop-before', 'drop-after', 'drop-group', 'drop-end'));
+  document.querySelectorAll('.drop-before, .drop-after, .drop-group, .drop-end, .drop-tag').forEach(item => item.classList.remove('drop-before', 'drop-after', 'drop-group', 'drop-end', 'drop-tag'));
   const target = pointerDropTarget(clientX, clientY);
   shortcutPointerDrag.dropTarget = target;
   if (target?.type === 'shortcut') target.element.classList.add(target.position === 'after' ? 'drop-after' : 'drop-before');
   if (target?.type === 'group') target.element.classList.add('drop-group');
   if (target?.type === 'end') target.element.classList.add('drop-end');
+  if (target?.type === 'tag') target.element.classList.add('drop-tag');
 }
 
 async function commitPointerShortcutDrop() {
@@ -308,6 +338,8 @@ async function commitPointerShortcutDrop() {
   } else if (target.type === 'group') {
     const group = reoliShortcutGroups.find(item => item.id === target.groupId);
     if (group) await moveDraggedShortcutsToGroup(group);
+  } else if (target.type === 'tag') {
+    await moveShortcutIdsToTag(draggedShortcutIds, target.tag);
   }
 }
 
@@ -442,11 +474,42 @@ function createShortcutCard(shortcut) {
 }
 
 function orderedShortcutTags() {
-  const tags = [...new Set(reoliShortcuts.flatMap(item => item.tags))];
+  const tags = [...new Set([...reoliShortcuts.flatMap(item => item.tags), ...reoliCustomTags])];
   try {
     const savedOrder = JSON.parse(localStorage.getItem(LEGACY_TAG_ORDER_KEY) || '[]');
     return [...savedOrder.filter(tag => tags.includes(tag)), ...tags.filter(tag => !savedOrder.includes(tag))];
   } catch (_error) { return tags; }
+}
+
+function addCustomTagToCatalog(rawTag) {
+  const clean = normalizeTags(rawTag);
+  if (!clean.length) return null;
+  const catalog = orderedShortcutTags();
+  let added = null;
+  clean.forEach(tag => {
+    const existing = catalog.find(item => item.toLocaleLowerCase('pt-BR') === tag.toLocaleLowerCase('pt-BR'));
+    if (!existing) {
+      reoliCustomTags.push(tag);
+      catalog.push(tag);
+      added = tag;
+    } else {
+      added = added || existing;
+    }
+  });
+  localStorage.setItem(CUSTOM_TAGS_KEY, JSON.stringify(reoliCustomTags));
+  return added;
+}
+
+function tagColor(tag) {
+  return reoliTagMeta[tag]?.color || '';
+}
+
+function saveTagMeta() {
+  localStorage.setItem(TAG_META_KEY, JSON.stringify(reoliTagMeta));
+}
+
+function saveTagOrder(order) {
+  localStorage.setItem(LEGACY_TAG_ORDER_KEY, JSON.stringify(order));
 }
 
 function renderShortcutFilters() {
@@ -457,11 +520,184 @@ function renderShortcutFilters() {
   available.forEach(tag => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `tag-pill${tag === activeShortcutTag ? ' active' : ''}`;
-    button.textContent = tag;
+    const color = tag !== 'Todos' ? tagColor(tag) : '';
+    button.className = `tag-pill${tag === activeShortcutTag ? ' active' : ''}${color ? ' has-color' : ''}`;
+    if (color) {
+      button.style.setProperty('--tag-color', color);
+      const dot = document.createElement('span');
+      dot.className = 'tag-color-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      button.append(dot);
+    }
+    button.append(tag);
     button.setAttribute('aria-pressed', String(tag === activeShortcutTag));
     button.addEventListener('click', () => { activeShortcutTag = tag; renderShortcutFilters(); renderShortcuts(); });
+    if (tag !== 'Todos') {
+      button.dataset.tag = tag;
+      button.addEventListener('dragover', event => {
+        if (!draggedShortcutIds.length) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        document.querySelectorAll('.drop-before, .drop-after, .drop-group, .drop-end, .drop-tag').forEach(item => item.classList.remove('drop-before', 'drop-after', 'drop-group', 'drop-end', 'drop-tag'));
+        button.classList.add('drop-tag');
+      });
+      button.addEventListener('dragleave', () => button.classList.remove('drop-tag'));
+      button.addEventListener('drop', async event => {
+        event.preventDefault();
+        const ids = [...draggedShortcutIds];
+        finishShortcutDrag();
+        await moveShortcutIdsToTag(ids, tag, event.ctrlKey || event.altKey);
+      });
+    }
     bar.append(button);
+  });
+}
+
+async function renameShortcutTag(oldName, rawNewName) {
+  const newName = normalizeTags(rawNewName)[0];
+  if (!newName || newName === oldName) return false;
+  const order = orderedShortcutTags();
+  const clash = order.find(t => t !== oldName && t.toLocaleLowerCase('pt-BR') === newName.toLocaleLowerCase('pt-BR'));
+  const targetName = clash || newName;
+  reoliShortcuts.forEach(item => {
+    if (!item.tags.includes(oldName)) return;
+    const replaced = item.tags.map(t => (t === oldName ? targetName : t));
+    item.tags = [...new Set(replaced)];
+  });
+  reoliCustomTags = [...new Set(reoliCustomTags.map(t => (t === oldName ? targetName : t)))];
+  localStorage.setItem(CUSTOM_TAGS_KEY, JSON.stringify(reoliCustomTags));
+  if (reoliTagMeta[oldName]) {
+    if (!reoliTagMeta[targetName]) reoliTagMeta[targetName] = reoliTagMeta[oldName];
+    delete reoliTagMeta[oldName];
+    saveTagMeta();
+  }
+  saveTagOrder([...new Set(order.map(t => (t === oldName ? targetName : t)))]);
+  if (activeShortcutTag === oldName) activeShortcutTag = targetName;
+  await saveReoliShortcuts();
+  renderShortcutFilters();
+  renderShortcuts();
+  return true;
+}
+
+function moveShortcutTagOrder(tag, delta) {
+  const order = orderedShortcutTags();
+  const idx = order.indexOf(tag);
+  const nextIdx = idx + delta;
+  if (idx < 0 || nextIdx < 0 || nextIdx >= order.length) return;
+  [order[idx], order[nextIdx]] = [order[nextIdx], order[idx]];
+  saveTagOrder(order);
+  renderShortcutFilters();
+  renderTagManagerList();
+}
+
+async function deleteShortcutTag(tag) {
+  reoliShortcuts.forEach(item => {
+    item.tags = item.tags.filter(t => t !== tag);
+  });
+  reoliCustomTags = reoliCustomTags.filter(t => t !== tag);
+  localStorage.setItem(CUSTOM_TAGS_KEY, JSON.stringify(reoliCustomTags));
+  if (reoliTagMeta[tag]) {
+    delete reoliTagMeta[tag];
+    saveTagMeta();
+  }
+  saveTagOrder(orderedShortcutTags().filter(t => t !== tag));
+  if (activeShortcutTag === tag) activeShortcutTag = 'Todos';
+  await saveReoliShortcuts();
+  renderShortcutFilters();
+  renderShortcuts();
+  renderTagManagerList();
+  showToast(`Tag "${tag}" removida.`);
+}
+
+function renderTagManagerList() {
+  const list = document.getElementById('tag-manager-list');
+  if (!list) return;
+  const tags = orderedShortcutTags();
+  list.replaceChildren();
+  if (!tags.length) {
+    list.innerHTML = '<div class="empty-state"><strong>Nenhuma tag</strong><span>Crie uma tag acima para organizar seus atalhos.</span></div>';
+    return;
+  }
+  tags.forEach((tag, idx) => {
+    const row = document.createElement('div');
+    row.className = 'tag-manager-row';
+
+    const colorInput = document.createElement('input');
+    colorInput.type = 'color';
+    colorInput.className = 'tag-manager-color';
+    colorInput.value = tagColor(tag) || '#4c8dff';
+    colorInput.title = `Cor da tag ${tag}`;
+    colorInput.setAttribute('aria-label', `Cor da tag ${tag}`);
+    colorInput.addEventListener('change', () => {
+      reoliTagMeta[tag] = { ...(reoliTagMeta[tag] || {}), color: colorInput.value };
+      saveTagMeta();
+      renderShortcutFilters();
+    });
+
+    const nameWrap = document.createElement('div');
+    nameWrap.className = 'tag-manager-name-wrap';
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'tag-manager-name';
+    nameInput.value = tag;
+    nameInput.maxLength = 32;
+    nameInput.setAttribute('aria-label', `Renomear tag ${tag}`);
+    const commitRename = async () => {
+      const next = nameInput.value.trim();
+      if (!next) { nameInput.value = tag; return; }
+      if (next !== tag) {
+        const renamed = await renameShortcutTag(tag, next);
+        if (renamed) {
+          renderTagManagerList();
+          showToast(`Tag "${tag}" atualizada.`);
+        }
+      }
+    };
+    nameInput.addEventListener('blur', commitRename);
+    nameInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); nameInput.blur(); }
+      if (event.key === 'Escape') { nameInput.value = tag; nameInput.blur(); }
+    });
+    const usageCount = reoliShortcuts.filter(item => item.tags.includes(tag)).length;
+    const countEl = document.createElement('span');
+    countEl.className = 'tag-manager-count';
+    countEl.textContent = `${usageCount} atalho${usageCount === 1 ? '' : 's'}`;
+    nameWrap.append(nameInput, countEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'tag-manager-row-actions';
+    const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.className = 'bookmark-action-btn';
+    upBtn.title = 'Mover para cima';
+    upBtn.setAttribute('aria-label', `Mover ${tag} para cima`);
+    upBtn.disabled = idx === 0;
+    upBtn.append(ReoliIcons.create('arrowUp', 14));
+    upBtn.addEventListener('click', () => moveShortcutTagOrder(tag, -1));
+
+    const downBtn = document.createElement('button');
+    downBtn.type = 'button';
+    downBtn.className = 'bookmark-action-btn';
+    downBtn.title = 'Mover para baixo';
+    downBtn.setAttribute('aria-label', `Mover ${tag} para baixo`);
+    downBtn.disabled = idx === tags.length - 1;
+    downBtn.append(ReoliIcons.create('arrowDown', 14));
+    downBtn.addEventListener('click', () => moveShortcutTagOrder(tag, 1));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'bookmark-action-btn danger';
+    delBtn.title = `Excluir tag ${tag}`;
+    delBtn.setAttribute('aria-label', `Excluir tag ${tag}`);
+    delBtn.append(ReoliIcons.create('trash', 14));
+    delBtn.addEventListener('click', () => {
+      if (usageCount > 0 && !confirm(`Remover a tag "${tag}" de ${usageCount} atalho(s)?`)) return;
+      deleteShortcutTag(tag);
+    });
+
+    actions.append(upBtn, downBtn, delBtn);
+    row.append(colorInput, nameWrap, actions);
+    list.append(row);
   });
 }
 
@@ -594,7 +830,10 @@ function setShortcutCustomizeMode(enabled) {
   const button = document.getElementById('customize-shortcuts-btn');
   button.classList.toggle('active', enabled);
   button.setAttribute('aria-pressed', String(enabled));
-  button.textContent = enabled ? 'Concluir' : 'Personalizar';
+  const label = enabled ? 'Concluir personalização' : 'Personalizar atalhos';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.replaceChildren(ReoliIcons.create(enabled ? 'check' : 'sliders', 16));
   renderShortcuts();
 }
 
@@ -610,6 +849,74 @@ function setShortcutViewMode(mode) {
   renderShortcuts();
 }
 
+function currentDrawerIconUrl() {
+  const typedIcon = document.getElementById('shortcut-icon-url').value.trim();
+  if (pendingShortcutIcon) return pendingShortcutIcon;
+  if (typedIcon && normalizeShortcutIcon(typedIcon)) return normalizeShortcutIcon(typedIcon);
+  if (editingShortcutIcon) return editingShortcutIcon;
+  const siteUrl = normalizeShortcutUrl(document.getElementById('shortcut-url').value);
+  return siteUrl ? faviconUrl(siteUrl) : '';
+}
+
+function updateShortcutDrawerPreview() {
+  const nameInput = document.getElementById('shortcut-name').value.trim();
+  const urlInput = document.getElementById('shortcut-url').value.trim();
+  const normalizedUrl = normalizeShortcutUrl(urlInput);
+  const displayName = nameInput || (normalizedUrl ? shortcutDomain(normalizedUrl) : 'Novo atalho');
+  document.getElementById('shortcut-preview-name').textContent = displayName;
+  document.getElementById('shortcut-preview-domain').textContent = normalizedUrl ? shortcutDomain(normalizedUrl) : 'exemplo.com';
+  const fallback = document.getElementById('shortcut-preview-fallback');
+  const img = document.getElementById('shortcut-preview-img');
+  fallback.textContent = displayName.slice(0, 1).toUpperCase();
+  const src = currentDrawerIconUrl();
+  if (src) {
+    img.src = src;
+    img.hidden = false;
+    fallback.hidden = true;
+    img.onerror = () => { img.hidden = true; fallback.hidden = false; };
+  } else {
+    img.hidden = true;
+    fallback.hidden = false;
+  }
+  const hasCustom = Boolean(pendingShortcutIcon || document.getElementById('shortcut-icon-url').value.trim() || editingShortcutIcon);
+  document.getElementById('shortcut-clear-icon-btn').hidden = !hasCustom;
+  const searchQuery = document.getElementById('shortcut-icon-search-input').value.trim() || nameInput || (normalizedUrl ? shortcutDomain(normalizedUrl) : 'logo');
+  document.getElementById('shortcut-google-images-link').href = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${searchQuery} logo icon`)}`;
+}
+
+function renderDrawerDomainIcons() {
+  const box = document.getElementById('shortcut-domain-icons');
+  const candidates = buildDomainIconCandidates(document.getElementById('shortcut-url').value);
+  box.replaceChildren();
+  if (!candidates.length) {
+    box.hidden = true;
+    return;
+  }
+  const activeUrl = currentDrawerIconUrl();
+  candidates.forEach(item => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `icon-suggestion-btn${activeUrl === item.url ? ' active' : ''}`;
+    btn.title = item.label;
+    btn.setAttribute('aria-label', `Usar ícone ${item.label}`);
+    const img = document.createElement('img');
+    img.src = item.url;
+    img.alt = '';
+    img.addEventListener('error', () => btn.remove());
+    btn.append(img);
+    btn.addEventListener('click', () => {
+      pendingShortcutIcon = '';
+      editingShortcutIcon = '';
+      document.getElementById('shortcut-icon-url').value = item.url;
+      document.getElementById('shortcut-file-name').textContent = 'Arquivo';
+      updateShortcutDrawerPreview();
+      renderDrawerDomainIcons();
+    });
+    box.append(btn);
+  });
+  box.hidden = false;
+}
+
 function openShortcutPopup(shortcut = null) {
   const popup = document.getElementById('shortcut-popup');
   shortcutPopupReturnFocus = document.activeElement;
@@ -623,8 +930,14 @@ function openShortcutPopup(shortcut = null) {
   readShortcutEditorTags = createShortcutTagEditor(document.getElementById('shortcut-tag-editor'), shortcut?.tags || []);
   document.getElementById('shortcut-icon-url').value = shortcut?.iconUrl?.startsWith('http') ? shortcut.iconUrl : '';
   document.getElementById('shortcut-file').value = '';
-  document.getElementById('shortcut-file-name').textContent = shortcut?.iconUrl?.startsWith('data:image') ? 'Imagem atual preservada' : 'Escolher imagem';
+  document.getElementById('shortcut-file-name').textContent = shortcut?.iconUrl?.startsWith('data:image') ? 'Imagem salva' : 'Arquivo';
+  document.getElementById('shortcut-icon-search-input').value = '';
+  const searchResults = document.getElementById('shortcut-icon-search-results');
+  searchResults.replaceChildren();
+  searchResults.hidden = true;
   document.getElementById('shortcut-form-error').hidden = true;
+  updateShortcutDrawerPreview();
+  renderDrawerDomainIcons();
   popup.showPopover();
   document.getElementById('shortcut-name').focus();
 }
@@ -636,6 +949,14 @@ function closeShortcutPopup() {
   shortcutPopupReturnFocus = null;
 }
 
+function applyPastedShortcutDataUrl(dataUrl, label = 'Imagem colada') {
+  pendingShortcutIcon = dataUrl;
+  editingShortcutIcon = '';
+  document.getElementById('shortcut-icon-url').value = '';
+  document.getElementById('shortcut-file-name').textContent = label;
+  updateShortcutDrawerPreview();
+}
+
 function readShortcutImage(file) {
   if (!file) return;
   if (!file.type.startsWith('image/') || file.size > 1.5 * 1024 * 1024) {
@@ -644,13 +965,20 @@ function readShortcutImage(file) {
   }
   const reader = new FileReader();
   reader.addEventListener('load', () => {
-    pendingShortcutIcon = String(reader.result || '');
-    document.getElementById('shortcut-file-name').textContent = file.name;
+    applyPastedShortcutDataUrl(String(reader.result || ''), file.name);
   });
   reader.readAsDataURL(file);
 }
 
 async function loadAndRecoverShortcuts() {
+  try {
+    const savedCustomTags = JSON.parse(localStorage.getItem(CUSTOM_TAGS_KEY) || '[]');
+    reoliCustomTags = Array.isArray(savedCustomTags) ? normalizeTags(savedCustomTags) : [];
+  } catch { reoliCustomTags = []; }
+  try {
+    const savedMeta = JSON.parse(localStorage.getItem(TAG_META_KEY) || '{}');
+    reoliTagMeta = savedMeta && typeof savedMeta === 'object' ? savedMeta : {};
+  } catch { reoliTagMeta = {}; }
   const values = await ReoliStorage.get(['reolitab_shortcuts', 'reolitab_shortcut_groups']);
   reoliShortcutGroups = Array.isArray(values.reolitab_shortcut_groups)
     ? values.reolitab_shortcut_groups
@@ -680,15 +1008,213 @@ async function loadAndRecoverShortcuts() {
   }
 }
 
+async function runDrawerIconSearch() {
+  const input = document.getElementById('shortcut-icon-search-input');
+  const resultsEl = document.getElementById('shortcut-icon-search-results');
+  const query = input.value.trim() || document.getElementById('shortcut-name').value.trim();
+  if (!query) {
+    showToast('Digite algo para buscar ícones (ex.: youtube, code, ai).');
+    input.focus();
+    return;
+  }
+  resultsEl.hidden = false;
+  resultsEl.innerHTML = '<p class="shortcut-icon-search-empty">Buscando ícones…</p>';
+  try {
+    const icons = await searchIconifyIcons(query);
+    resultsEl.replaceChildren();
+    if (!icons.length) {
+      resultsEl.innerHTML = '<p class="shortcut-icon-search-empty">Nenhum ícone encontrado. Tente outra palavra em inglês.</p>';
+      return;
+    }
+    icons.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'icon-suggestion-btn';
+      btn.title = item.id;
+      btn.setAttribute('aria-label', `Selecionar ícone ${item.id}`);
+      const img = document.createElement('img');
+      img.src = item.url;
+      img.alt = '';
+      img.loading = 'lazy';
+      btn.append(img);
+      btn.addEventListener('click', () => {
+        pendingShortcutIcon = '';
+        editingShortcutIcon = '';
+        document.getElementById('shortcut-icon-url').value = item.url;
+        document.getElementById('shortcut-file-name').textContent = 'Arquivo';
+        updateShortcutDrawerPreview();
+        resultsEl.querySelectorAll('.active').forEach(el => el.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      resultsEl.append(btn);
+    });
+  } catch {
+    resultsEl.innerHTML = '<p class="shortcut-icon-search-empty">Erro ao buscar. Use o botão ao lado para abrir o Google Imagens.</p>';
+  }
+}
+
+function initQuickTagCreator() {
+  const openBtn = document.getElementById('quick-new-tag-btn');
+  const form = document.getElementById('quick-new-tag-form');
+  const input = document.getElementById('quick-new-tag-input');
+  const cancelBtn = document.getElementById('quick-new-tag-cancel');
+  let pendingDropIds = [];
+  const close = () => { form.hidden = true; openBtn.hidden = false; input.value = ''; pendingDropIds = []; };
+  openBtn.addEventListener('click', () => {
+    pendingDropIds = [];
+    openBtn.hidden = true;
+    form.hidden = false;
+    input.focus();
+  });
+  openBtn.addEventListener('dragover', event => {
+    if (!draggedShortcutIds.length) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    openBtn.classList.add('drop-tag');
+  });
+  openBtn.addEventListener('dragleave', () => openBtn.classList.remove('drop-tag'));
+  openBtn.addEventListener('drop', event => {
+    event.preventDefault();
+    pendingDropIds = [...draggedShortcutIds];
+    finishShortcutDrag();
+    openBtn.hidden = true;
+    form.hidden = false;
+    input.focus();
+  });
+  cancelBtn.addEventListener('click', close);
+  input.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const created = addCustomTagToCatalog(input.value);
+    if (!created) return;
+    const idsToMove = [...pendingDropIds];
+    close();
+    if (idsToMove.length) {
+      await moveShortcutIdsToTag(idsToMove, created);
+      return;
+    }
+    activeShortcutTag = created;
+    renderShortcutFilters();
+    renderShortcuts();
+    showToast(`Tag "${created}" criada.`);
+  });
+
+  const managerPopup = document.getElementById('tag-manager-popup');
+  document.getElementById('manage-tags-btn')?.addEventListener('click', () => {
+    renderTagManagerList();
+    managerPopup.showPopover();
+  });
+  document.getElementById('close-tag-manager-btn')?.addEventListener('click', () => {
+    if (managerPopup.matches(':popover-open')) managerPopup.hidePopover();
+  });
+  document.getElementById('tag-manager-add-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    const nameEl = document.getElementById('tag-manager-new-name');
+    const colorEl = document.getElementById('tag-manager-new-color');
+    const created = addCustomTagToCatalog(nameEl.value);
+    if (!created) return;
+    reoliTagMeta[created] = { color: colorEl.value };
+    saveTagMeta();
+    nameEl.value = '';
+    renderShortcutFilters();
+    renderTagManagerList();
+    showToast(`Tag "${created}" criada.`);
+  });
+}
+
+function initDrawerMediaTools() {
+  const popup = document.getElementById('shortcut-popup');
+  const nameInput = document.getElementById('shortcut-name');
+  const urlInput = document.getElementById('shortcut-url');
+  const iconUrlInput = document.getElementById('shortcut-icon-url');
+  const searchInput = document.getElementById('shortcut-icon-search-input');
+
+  nameInput.addEventListener('input', updateShortcutDrawerPreview);
+  urlInput.addEventListener('input', () => {
+    updateShortcutDrawerPreview();
+    renderDrawerDomainIcons();
+  });
+  iconUrlInput.addEventListener('input', () => {
+    if (iconUrlInput.value.trim()) {
+      pendingShortcutIcon = '';
+      editingShortcutIcon = '';
+    }
+    updateShortcutDrawerPreview();
+  });
+  document.getElementById('shortcut-clear-icon-btn').addEventListener('click', () => {
+    pendingShortcutIcon = '';
+    editingShortcutIcon = '';
+    iconUrlInput.value = '';
+    document.getElementById('shortcut-file').value = '';
+    document.getElementById('shortcut-file-name').textContent = 'Arquivo';
+    updateShortcutDrawerPreview();
+    renderDrawerDomainIcons();
+  });
+  document.getElementById('shortcut-paste-image-btn').addEventListener('click', async () => {
+    try {
+      const dataUrl = await readClipboardImageDataUrl();
+      applyPastedShortcutDataUrl(dataUrl, 'Imagem colada');
+      showToast('Imagem colada da área de transferência.');
+    } catch (error) {
+      showToast(error.message || 'Nenhuma imagem na área de transferência.');
+    }
+  });
+  popup.addEventListener('paste', async event => {
+    const items = [...(event.clipboardData?.items || [])];
+    const imageItem = items.find(item => item.type.startsWith('image/'));
+    if (!imageItem) return;
+    const blob = imageItem.getAsFile();
+    if (!blob) return;
+    event.preventDefault();
+    try {
+      const dataUrl = await blobToCompactDataUrl(blob);
+      applyPastedShortcutDataUrl(dataUrl, 'Imagem colada');
+      showToast('Imagem colada da área de transferência.');
+    } catch {
+      showToast('Não foi possível ler a imagem colada.');
+    }
+  });
+  document.getElementById('shortcut-icon-search-btn').addEventListener('click', runDrawerIconSearch);
+  searchInput.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    runDrawerIconSearch();
+  });
+}
+
 async function initShortcutsModule() {
   await loadAndRecoverShortcuts();
+  ReoliIcons.mountAll();
   renderShortcutFilters();
   setShortcutViewMode(shortcutViewMode);
   initShortcutEditing();
+  initQuickTagCreator();
+  initDrawerMediaTools();
   document.getElementById('add-shortcut-btn').addEventListener('click', () => openShortcutPopup());
   document.getElementById('customize-shortcuts-btn').addEventListener('click', () => setShortcutCustomizeMode(!shortcutCustomizeMode));
   document.getElementById('shortcut-group-back').addEventListener('click', () => openShortcutGroup(null));
   document.getElementById('clear-shortcut-selection-btn').addEventListener('click', clearShortcutSelection);
+  document.getElementById('apply-selection-tag-btn').addEventListener('click', async () => {
+    const input = document.getElementById('selection-tag-input');
+    const tagsToAdd = normalizeTags(input.value);
+    if (!tagsToAdd.length || !selectedShortcutIds.size) return;
+    tagsToAdd.forEach(tag => addCustomTagToCatalog(tag));
+    reoliShortcuts.forEach(item => {
+      if (!selectedShortcutIds.has(item.id)) return;
+      const merged = [...item.tags];
+      tagsToAdd.forEach(tag => {
+        if (merged.length < 12 && !merged.some(t => t.toLocaleLowerCase('pt-BR') === tag.toLocaleLowerCase('pt-BR'))) {
+          merged.push(tag);
+        }
+      });
+      item.tags = merged;
+    });
+    input.value = '';
+    await saveReoliShortcuts();
+    renderShortcutFilters();
+    renderShortcuts();
+    showToast(`Tag aplicada a ${selectedShortcutIds.size} atalho(s).`);
+  });
   const createGroupButton = document.getElementById('create-shortcut-group-btn');
   createGroupButton.addEventListener('click', () => openShortcutGroupPopup(null));
   createGroupButton.addEventListener('dragover', event => { if (draggedShortcutIds.length) event.preventDefault(); });

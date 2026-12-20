@@ -251,11 +251,17 @@ function openBookmarkMovePopup(item) {
   popup.showPopover();
 }
 
+function bookmarkHostname(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+}
+
 function renderBookmarksList() {
   const listEl = document.getElementById('bookmarks-list');
+  const summaryEl = document.getElementById('bookmarks-summary');
   if (!listEl) return;
 
   if (!hasChromeBookmarks()) {
+    if (summaryEl) summaryEl.textContent = '';
     listEl.innerHTML = '<div class="empty-state"><strong>API de favoritos indisponível</strong><span>Abra esta página como extensão do Chrome com a permissão "bookmarks".</span></div>';
     return;
   }
@@ -280,6 +286,12 @@ function renderBookmarksList() {
   } else {
     const folder = findNodeInTree(bookmarkTree, activeBookmarkFolderId);
     items = folder?.children ? [...folder.children] : [];
+  }
+
+  if (summaryEl) {
+    const folderCount = items.filter(item => !item.url).length;
+    const linkCount = items.length - folderCount;
+    summaryEl.textContent = `${folderCount} pasta${folderCount === 1 ? '' : 's'} · ${linkCount} favorito${linkCount === 1 ? '' : 's'}`;
   }
 
   if (!items.length) {
@@ -358,42 +370,30 @@ function renderBookmarksList() {
     const titleEl = document.createElement('span');
     titleEl.className = 'bookmark-title';
     titleEl.textContent = item.title || (isFolder ? 'Pasta sem nome' : item.url);
+    titleEl.title = item.title || item.url || '';
     const subEl = document.createElement('span');
     subEl.className = 'bookmark-sub';
     subEl.textContent = isFolder
       ? `${item.children?.length || 0} ${(item.children?.length || 0) === 1 ? 'item' : 'itens'}`
-      : item.url;
+      : bookmarkHostname(item.url);
+    if (!isFolder) subEl.title = item.url;
     meta.append(titleEl, subEl);
-    main.append(iconBox, meta);
-    card.append(main);
-
     if (Array.isArray(custom.tags) && custom.tags.length) {
-      const tagsEl = document.createElement('div');
+      const tagsEl = document.createElement('span');
       tagsEl.className = 'bookmark-tags';
-      custom.tags.forEach(tag => {
+      custom.tags.slice(0, 3).forEach(tag => {
         const pill = document.createElement('span');
         pill.className = 'bookmark-tag';
         pill.textContent = tag;
         tagsEl.append(pill);
       });
-      card.append(tagsEl);
+      meta.append(tagsEl);
     }
-
-    if (custom.note) {
-      const noteEl = document.createElement('p');
-      noteEl.className = 'bookmark-note';
-      noteEl.textContent = custom.note;
-      card.append(noteEl);
-    }
+    main.append(iconBox, meta);
+    card.append(main);
 
     const actions = document.createElement('div');
     actions.className = 'bookmark-actions';
-    if (!bookmarkSearchQuery.trim() && idx > 0) {
-      actions.append(createActionButton('arrowUp', 'Mover para cima', () => moveBookmarkTo(item.id, item.parentId, idx - 1)));
-    }
-    if (!bookmarkSearchQuery.trim() && idx < items.length - 1) {
-      actions.append(createActionButton('arrowDown', 'Mover para baixo', () => moveBookmarkTo(item.id, item.parentId, idx + 2)));
-    }
     actions.append(
       createActionButton('move', 'Mover para pasta', () => openBookmarkMovePopup(item)),
       createActionButton('pencil', 'Editar / Customizar', () => openBookmarkPopup({ mode: 'edit', kind: isFolder ? 'folder' : 'bookmark', item })),
@@ -430,21 +430,53 @@ async function refreshBookmarksData() {
 function updateMcpStatusUi(state, error = '') {
   const pill = document.getElementById('mcp-status-pill');
   const statusEl = document.getElementById('mcp-settings-status');
+  const quickStatusEl = document.getElementById('mcp-quick-status-text');
   const labels = {
     connected: 'MCP: conectado',
     connecting: 'MCP: conectando…',
     disconnected: 'MCP: offline'
   };
+  const label = labels[state] || labels.disconnected;
   if (pill) {
     pill.dataset.state = state || 'disconnected';
-    pill.textContent = labels[state] || labels.disconnected;
-    pill.title = error || pill.textContent;
+    pill.textContent = label;
+    pill.title = error || `${label} (clique para configurar)`;
   }
-  if (statusEl) {
-    statusEl.textContent = state === 'connected'
-      ? 'Conectado ao servidor MCP local.'
-      : `Estado: ${labels[state] || 'offline'}${error ? ` (${error})` : ''}`;
+  const fullStatus = state === 'connected'
+    ? 'Conectado ao servidor MCP local.'
+    : `Estado: ${label}${error ? ` (${error})` : ''}`;
+  if (statusEl) statusEl.textContent = fullStatus;
+  if (quickStatusEl) quickStatusEl.textContent = fullStatus;
+}
+
+async function copyMcpConfigSnippet(token = '') {
+  const cleanToken = String(token || '').trim();
+  const snippet = {
+    mcpServers: {
+      'chrome-bookmarks': {
+        command: 'node',
+        args: ['F:/Projetos/Pessoais/NewTab-Chrome/mcp-server/index.js'],
+        ...(cleanToken ? { env: { NEWTAB_MCP_TOKEN: cleanToken } } : {})
+      }
+    }
+  };
+  await navigator.clipboard.writeText(JSON.stringify(snippet, null, 2));
+  showToast('Configuração MCP copiada para a área de transferência.');
+}
+
+async function reconnectMcpBridge() {
+  if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+    showToast('Ponte MCP disponível apenas na extensão do Chrome.');
+    return;
   }
+  updateMcpStatusUi('connecting');
+  chrome.runtime.sendMessage({ type: 'RECONNECT_MCP' }, response => {
+    if (chrome.runtime.lastError) {
+      updateMcpStatusUi('disconnected', chrome.runtime.lastError.message);
+      return;
+    }
+    if (response?.state) updateMcpStatusUi(response.state, response.error);
+  });
 }
 
 async function initMcpSettingsUi() {
@@ -466,19 +498,30 @@ async function initMcpSettingsUi() {
     tokenInput.value = crypto.randomUUID().replace(/-/g, '');
   });
 
-  copyBtn.addEventListener('click', async () => {
-    const token = tokenInput.value.trim();
-    const snippet = {
-      mcpServers: {
-        'chrome-bookmarks': {
-          command: 'node',
-          args: ['F:/Projetos/Pessoais/NewTab-Chrome/mcp-server/index.js'],
-          ...(token ? { env: { NEWTAB_MCP_TOKEN: token } } : {})
+  copyBtn.addEventListener('click', () => copyMcpConfigSnippet(tokenInput.value));
+
+  const quickPopup = document.getElementById('mcp-quick-popup');
+  document.getElementById('close-mcp-quick-btn')?.addEventListener('click', () => {
+    if (quickPopup?.matches(':popover-open')) quickPopup.hidePopover();
+  });
+  document.getElementById('mcp-quick-copy-btn')?.addEventListener('click', () => copyMcpConfigSnippet(tokenInput.value));
+  document.getElementById('mcp-quick-reconnect-btn')?.addEventListener('click', async () => {
+    if (!enabledInput.checked) {
+      enabledInput.checked = true;
+      await ReoliStorage.set({
+        reolitab_mcp_config: {
+          enabled: true,
+          url: urlInput.value.trim() || 'ws://127.0.0.1:47832',
+          token: tokenInput.value.trim()
         }
-      }
-    };
-    await navigator.clipboard.writeText(JSON.stringify(snippet, null, 2));
-    showToast('Configuração MCP copiada para a área de transferência.');
+      });
+    }
+    await reconnectMcpBridge();
+    showToast('Reconectando ao servidor MCP…');
+  });
+  document.getElementById('mcp-open-settings-btn')?.addEventListener('click', () => {
+    if (quickPopup?.matches(':popover-open')) quickPopup.hidePopover();
+    if (typeof activateView === 'function') activateView('settings-view');
   });
 
   form.addEventListener('submit', async event => {

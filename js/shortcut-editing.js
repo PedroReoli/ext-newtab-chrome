@@ -11,31 +11,52 @@ function createShortcutTagEditor(container, initialTags = []) {
   const input = document.createElement('input');
   input.type = 'text';
   input.maxLength = 160;
-  input.placeholder = 'Digite ou escolha uma tag';
-  const suggestions = document.createElement('datalist');
-  suggestions.id = `${container.id}-suggestions`;
-  input.setAttribute('list', suggestions.id);
-  orderedShortcutTags().forEach(tag => suggestions.append(new Option(tag, tag)));
+  input.placeholder = 'Digite uma tag e pressione Enter ou vírgula';
   field.append(label, input);
 
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'button button-secondary';
-  add.textContent = 'Adicionar';
+  add.textContent = '+ Tag';
   const row = document.createElement('div');
   row.className = 'shortcut-tag-entry';
   row.append(field, add);
   const chips = document.createElement('div');
   chips.className = 'shortcut-tag-chips';
   chips.setAttribute('aria-live', 'polite');
-  container.replaceChildren(row, suggestions, chips);
+  const suggestionsBox = document.createElement('div');
+  suggestionsBox.className = 'shortcut-tag-suggestions';
+  suggestionsBox.setAttribute('aria-label', 'Tags existentes');
+  container.replaceChildren(row, chips, suggestionsBox);
+
+  function renderSuggestions() {
+    suggestionsBox.replaceChildren();
+    const available = orderedShortcutTags().filter(tag => !tags.some(t => t.toLocaleLowerCase('pt-BR') === tag.toLocaleLowerCase('pt-BR')));
+    available.forEach(tag => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tag-suggestion-chip';
+      const color = typeof tagColor === 'function' ? tagColor(tag) : '';
+      if (color) btn.style.borderColor = color;
+      btn.textContent = `+ ${tag}`;
+      btn.addEventListener('click', () => {
+        if (tags.length < 12) {
+          tags.push(tag);
+          renderTags();
+        }
+      });
+      suggestionsBox.append(btn);
+    });
+  }
 
   function renderTags() {
     chips.replaceChildren();
     tags.forEach((tag, index) => {
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'tag-pill';
+      const color = typeof tagColor === 'function' ? tagColor(tag) : '';
+      chip.className = `tag-pill active${color ? ' has-color' : ''}`;
+      if (color) chip.style.setProperty('--tag-color', color);
       chip.textContent = tag;
       chip.append(ReoliIcons.create('x', 12));
       chip.setAttribute('aria-label', `Remover tag ${tag}`);
@@ -46,13 +67,14 @@ function createShortcutTagEditor(container, initialTags = []) {
       });
       chips.append(chip);
     });
+    renderSuggestions();
   }
 
   function addTags() {
     const catalog = [...tags, ...orderedShortcutTags()];
     for (const tag of normalizeTags(input.value)) {
       const existing = catalog.find(item => item.toLocaleLowerCase('pt-BR') === tag.toLocaleLowerCase('pt-BR'));
-      if (tags.length < 12 && !tags.includes(existing || tag)) {
+      if (tags.length < 12 && !tags.some(t => t.toLocaleLowerCase('pt-BR') === tag.toLocaleLowerCase('pt-BR'))) {
         tags.push(existing || tag);
         catalog.push(existing || tag);
       }
@@ -63,9 +85,10 @@ function createShortcutTagEditor(container, initialTags = []) {
 
   add.addEventListener('click', () => { addTags(); input.focus(); });
   input.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || event.isComposing) return;
-    event.preventDefault();
-    addTags();
+    if (event.key === ',' || (event.key === 'Enter' && !event.isComposing)) {
+      event.preventDefault();
+      addTags();
+    }
   });
   renderTags();
   return () => { addTags(); return [...tags]; };
@@ -281,5 +304,79 @@ function initShortcutEditing() {
       submit.disabled = false;
       cancel.disabled = false;
     }
+  });
+}
+
+function blobToCompactDataUrl(blob, maxDim = 256) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Falha ao ler imagem.'));
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      if (!dataUrl || blob.size <= 140 * 1024 || blob.type === 'image/svg+xml') {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function readClipboardImageDataUrl() {
+  if (!navigator.clipboard?.read) {
+    throw new Error('Use Ctrl+V no painel para colar uma imagem.');
+  }
+  const items = await navigator.clipboard.read();
+  for (const item of items) {
+    const imageType = item.types.find(type => type.startsWith('image/'));
+    if (imageType) {
+      const blob = await item.getType(imageType);
+      return blobToCompactDataUrl(blob);
+    }
+  }
+  throw new Error('Nenhuma imagem encontrada na área de transferência.');
+}
+
+function buildDomainIconCandidates(rawUrl) {
+  const normalized = normalizeShortcutUrl(rawUrl);
+  if (!normalized) return [];
+  try {
+    const { hostname, origin } = new URL(normalized);
+    return [
+      { label: 'Google HD', url: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=128` },
+      { label: 'DuckDuckGo', url: `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico` },
+      { label: 'Apple Touch', url: `${origin}/apple-touch-icon.png` },
+      { label: 'Favicon', url: `${origin}/favicon.ico` }
+    ];
+  } catch {
+    return [];
+  }
+}
+
+async function searchIconifyIcons(query) {
+  const clean = String(query || '').trim();
+  if (!clean) return [];
+  const response = await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(clean)}&limit=24`);
+  if (!response.ok) throw new Error('Falha na busca de ícones.');
+  const data = await response.json();
+  const icons = Array.isArray(data?.icons) ? data.icons : [];
+  return icons.map(fullName => {
+    const [prefix, name] = String(fullName).split(':');
+    return {
+      id: fullName,
+      url: `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg`
+    };
   });
 }

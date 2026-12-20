@@ -4,6 +4,8 @@ let automationGroups = [];
 let automationHistory = [];
 let automationsMasterEnabled = true;
 let automationSort = localStorage.getItem('reolitab_automation_sort') || 'next';
+let selectedAutomationIds = new Set();
+let lastSelectedAutomationId = null;
 
 function normalizeAutomations(value) {
   return Array.isArray(value) ? value.map(item => ({ ...item, enabled: item.enabled !== false, groupId: item.groupId ? String(item.groupId) : null })) : [];
@@ -130,10 +132,78 @@ function createAutomationToggle(automation) {
   return label;
 }
 
+function updateAutomationSelectionUi() {
+  const validIds = new Set(reoliAutomations.map(item => item.id));
+  selectedAutomationIds = new Set([...selectedAutomationIds].filter(id => validIds.has(id)));
+  const count = selectedAutomationIds.size;
+  const bar = document.getElementById('automation-selection-bar');
+  if (bar) bar.hidden = count === 0;
+  const countEl = document.getElementById('automation-selection-count');
+  if (countEl) countEl.textContent = `${count} selecionada${count === 1 ? '' : 's'}`;
+  const selectAll = document.getElementById('automation-select-all');
+  if (selectAll) {
+    selectAll.disabled = reoliAutomations.length === 0;
+    selectAll.checked = reoliAutomations.length > 0 && count === reoliAutomations.length;
+    selectAll.indeterminate = count > 0 && count < reoliAutomations.length;
+  }
+  const groupSelect = document.getElementById('bulk-group-automations-select');
+  if (groupSelect) {
+    groupSelect.replaceChildren(
+      new Option('Escolher…', '__pick__'),
+      new Option('Sem grupo', ''),
+      ...automationGroups.map(group => new Option(group.name, group.id)),
+      new Option('+ Novo grupo…', '__new__')
+    );
+    groupSelect.value = '__pick__';
+  }
+  const newGroupInput = document.getElementById('bulk-new-group-input');
+  if (newGroupInput) {
+    newGroupInput.hidden = true;
+    newGroupInput.value = '';
+  }
+  document.querySelectorAll('.automation-card[data-automation-id]').forEach(card => {
+    const selected = selectedAutomationIds.has(card.dataset.automationId);
+    card.classList.toggle('selected', selected);
+    const box = card.querySelector('.automation-select-box input');
+    if (box) box.checked = selected;
+  });
+}
+
+function toggleAutomationSelection(id, checked, shiftKey = false) {
+  const orderedIds = sortedAutomations().map(item => item.id);
+  if (shiftKey && lastSelectedAutomationId && orderedIds.includes(lastSelectedAutomationId)) {
+    const start = orderedIds.indexOf(lastSelectedAutomationId);
+    const end = orderedIds.indexOf(id);
+    orderedIds.slice(Math.min(start, end), Math.max(start, end) + 1).forEach(itemId => {
+      if (checked) selectedAutomationIds.add(itemId);
+      else selectedAutomationIds.delete(itemId);
+    });
+  } else if (checked) {
+    selectedAutomationIds.add(id);
+  } else {
+    selectedAutomationIds.delete(id);
+  }
+  lastSelectedAutomationId = id;
+  updateAutomationSelectionUi();
+}
+
 function createAutomationCard(automation) {
   const active = automationsMasterEnabled && automation.enabled;
   const card = document.createElement('article');
-  card.className = `automation-card${active ? '' : ' disabled'}`;
+  card.className = `automation-card${active ? '' : ' disabled'}${selectedAutomationIds.has(automation.id) ? ' selected' : ''}`;
+  card.dataset.automationId = automation.id;
+
+  const selectBox = document.createElement('label');
+  selectBox.className = 'automation-select-box';
+  selectBox.title = `Selecionar ${automation.name}`;
+  const selectInput = document.createElement('input');
+  selectInput.type = 'checkbox';
+  selectInput.checked = selectedAutomationIds.has(automation.id);
+  selectInput.setAttribute('aria-label', `Selecionar ${automation.name}`);
+  selectInput.addEventListener('click', event => {
+    toggleAutomationSelection(automation.id, selectInput.checked, event.shiftKey);
+  });
+  selectBox.append(selectInput);
 
   const schedule = document.createElement('div');
   schedule.className = 'automation-schedule';
@@ -176,7 +246,7 @@ function createAutomationCard(automation) {
     createAutomationAction('trash', `Excluir ${automation.name}`, () => deleteAutomation(automation.id), true)
   );
   controls.append(actions);
-  card.append(schedule, content, nextMeta, lastMeta, controls);
+  card.append(selectBox, schedule, content, nextMeta, lastMeta, controls);
   return card;
 }
 
@@ -254,6 +324,7 @@ function renderAutomations() {
     help.textContent = 'Use o formulário ao lado para programar a primeira página.';
     empty.append(title, help);
     list.append(empty);
+    updateAutomationSelectionUi();
     return;
   }
   const sorted = sortedAutomations();
@@ -272,6 +343,7 @@ function renderAutomations() {
       list.querySelector('[data-group-id="ungrouped"] .automation-group-toggle')?.remove();
     } else ungrouped.forEach(automation => list.append(createAutomationCard(automation)));
   }
+  updateAutomationSelectionUi();
 }
 
 function updateMasterPresentation() {
@@ -403,6 +475,124 @@ async function initAutomationsModule() {
     await ReoliStorage.set({ reolitab_automation_history: [] });
     renderAutomations();
     showToast('Histórico limpo.');
+  });
+
+  document.getElementById('automation-select-all')?.addEventListener('change', event => {
+    if (event.target.checked) selectedAutomationIds = new Set(reoliAutomations.map(item => item.id));
+    else selectedAutomationIds.clear();
+    lastSelectedAutomationId = null;
+    updateAutomationSelectionUi();
+  });
+  document.getElementById('bulk-clear-automations-btn')?.addEventListener('click', () => {
+    selectedAutomationIds.clear();
+    lastSelectedAutomationId = null;
+    updateAutomationSelectionUi();
+  });
+  document.getElementById('bulk-enable-automations-btn')?.addEventListener('click', async () => {
+    if (!selectedAutomationIds.size) return;
+    reoliAutomations.forEach(item => { if (selectedAutomationIds.has(item.id)) item.enabled = true; });
+    await saveAutomations();
+    renderAutomations();
+    showToast(`${selectedAutomationIds.size} automação(ões) ativada(s).`);
+  });
+  document.getElementById('bulk-disable-automations-btn')?.addEventListener('click', async () => {
+    if (!selectedAutomationIds.size) return;
+    reoliAutomations.forEach(item => { if (selectedAutomationIds.has(item.id)) item.enabled = false; });
+    await saveAutomations();
+    renderAutomations();
+    showToast(`${selectedAutomationIds.size} automação(ões) pausada(s).`);
+  });
+  document.getElementById('bulk-test-automations-btn')?.addEventListener('click', async () => {
+    const selected = reoliAutomations.filter(item => selectedAutomationIds.has(item.id));
+    for (const item of selected) await testAutomation(item);
+  });
+  document.getElementById('bulk-group-automations-select')?.addEventListener('change', event => {
+    const isNew = event.target.value === '__new__';
+    const input = document.getElementById('bulk-new-group-input');
+    if (input) {
+      input.hidden = !isNew;
+      if (isNew) input.focus();
+    }
+  });
+  document.getElementById('bulk-apply-group-btn')?.addEventListener('click', async () => {
+    const select = document.getElementById('bulk-group-automations-select');
+    const newInput = document.getElementById('bulk-new-group-input');
+    const value = select?.value;
+    if (!selectedAutomationIds.size || value === '__pick__') return;
+    let groupId = value || null;
+    if (value === '__new__') {
+      const name = newInput?.value.trim().slice(0, 40);
+      if (!name) { showToast('Informe o nome do novo grupo.'); newInput?.focus(); return; }
+      const existing = automationGroups.find(g => g.name.localeCompare(name, 'pt-BR', { sensitivity: 'base' }) === 0);
+      if (existing) groupId = existing.id;
+      else {
+        groupId = crypto.randomUUID();
+        automationGroups.push({ id: groupId, name });
+        refreshAutomationGroupOptions(document.getElementById('automation-group').value);
+      }
+    }
+    reoliAutomations.forEach(item => { if (selectedAutomationIds.has(item.id)) item.groupId = groupId; });
+    await saveAutomations();
+    renderAutomations();
+    showToast(`Grupo aplicado a ${selectedAutomationIds.size} automação(ões).`);
+  });
+  document.getElementById('bulk-apply-time-btn')?.addEventListener('click', async () => {
+    const time = document.getElementById('bulk-time-input')?.value;
+    if (!time || !selectedAutomationIds.size) { showToast('Escolha um horário para aplicar.'); return; }
+    reoliAutomations.forEach(item => { if (selectedAutomationIds.has(item.id)) item.time = time; });
+    await saveAutomations();
+    renderAutomations();
+    showToast(`Horário ${time} aplicado a ${selectedAutomationIds.size} automação(ões).`);
+  });
+  document.getElementById('bulk-apply-open-active-btn')?.addEventListener('click', async () => {
+    if (!selectedAutomationIds.size) return;
+    const openActive = document.getElementById('bulk-open-active-select')?.value !== 'false';
+    reoliAutomations.forEach(item => { if (selectedAutomationIds.has(item.id)) item.openActive = openActive; });
+    await saveAutomations();
+    renderAutomations();
+    showToast(`Abertura em ${openActive ? '1º plano' : '2º plano'} aplicada.`);
+  });
+  const bulkRecurrenceSelect = document.getElementById('bulk-recurrence-select');
+  const syncBulkDaysPreset = recurrence => {
+    const picker = document.getElementById('bulk-days-picker');
+    const checks = [...(picker?.querySelectorAll('input') || [])];
+    if (picker) picker.hidden = recurrence === 'once';
+    if (recurrence === 'weekdays') checks.forEach(i => { i.checked = AutomationScheduler.WEEKDAYS.includes(Number(i.value)); i.disabled = true; });
+    else if (recurrence === 'daily') checks.forEach(i => { i.checked = true; i.disabled = true; });
+    else checks.forEach(i => { i.disabled = false; });
+  };
+  bulkRecurrenceSelect?.addEventListener('change', event => syncBulkDaysPreset(event.target.value));
+  syncBulkDaysPreset(bulkRecurrenceSelect?.value || 'weekdays');
+  document.getElementById('bulk-apply-schedule-btn')?.addEventListener('click', async () => {
+    if (!selectedAutomationIds.size) return;
+    const recurrence = bulkRecurrenceSelect?.value || 'weekdays';
+    const pickedDays = [...document.querySelectorAll('#bulk-days-picker input:checked')].map(i => Number(i.value));
+    const daysOfWeek = recurrence === 'weekdays'
+      ? AutomationScheduler.WEEKDAYS
+      : recurrence === 'daily' || recurrence === 'once'
+        ? AutomationScheduler.EVERY_DAY
+        : pickedDays;
+    if (recurrence === 'custom' && !daysOfWeek.length) {
+      showToast('Selecione pelo menos um dia da semana.');
+      return;
+    }
+    reoliAutomations.forEach(item => {
+      if (!selectedAutomationIds.has(item.id)) return;
+      item.recurrence = recurrence;
+      item.daysOfWeek = [...daysOfWeek];
+    });
+    await saveAutomations();
+    renderAutomations();
+    showToast(`Dias e recorrência atualizados em ${selectedAutomationIds.size} automação(ões).`);
+  });
+  document.getElementById('bulk-delete-automations-btn')?.addEventListener('click', async () => {
+    if (!selectedAutomationIds.size) return;
+    if (!confirm(`Excluir ${selectedAutomationIds.size} automação(ões) selecionada(s)?`)) return;
+    reoliAutomations = reoliAutomations.filter(item => !selectedAutomationIds.has(item.id));
+    selectedAutomationIds.clear();
+    await saveAutomations();
+    renderAutomations();
+    showToast('Automações excluídas.');
   });
   document.getElementById('automation-form').addEventListener('submit', async event => {
     event.preventDefault();

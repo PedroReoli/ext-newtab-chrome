@@ -37,7 +37,13 @@ a { color: inherit; }
 .button-danger { background: var(--danger-soft); border: 1px solid color-mix(in srgb, var(--danger) 38%, transparent); color: var(--danger); }
 .button-full { width: 100%; }
 .button:disabled { opacity: .45; cursor: not-allowed; }
-.icon-button { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: var(--panel-strong); border: 1px solid var(--border); }
+.icon-button { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: var(--panel-strong); border: 1px solid var(--border); color: var(--text-soft); transition: border-color .15s ease, background .15s ease, color .15s ease; }
+.icon-button:hover { border-color: var(--border-strong); color: var(--text); }
+.icon-button-sm { width: 34px; height: 34px; border-radius: 8px; }
+.icon-button-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.icon-button-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.button-compact { min-height: 34px; padding: 0 11px; font-size: 13px; border-radius: 8px; }
+.button-xs { min-height: 28px; padding: 0 9px; font-size: 12px; border-radius: 7px; }
 .text-button { min-height: 38px; padding: 0 8px; background: transparent; color: var(--accent); font-weight: 650; }
 .mobile-only { display: none; }
 

@@ -10,8 +10,23 @@
 .automation-form .button-primary { min-height: 38px; }
 .automation-list-panel { min-height: 420px; }
 .automation-list-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.automation-header-left { display: flex; align-items: center; gap: 10px; }
+.automation-select-all { display: grid; place-items: center; cursor: pointer; }
+.automation-select-all input { width: 16px; height: 16px; cursor: pointer; }
 .automation-list-header h2 { margin: 0; font-size: 16px; }
 .automation-list-header p { margin: 2px 0 0; color: var(--text-muted); font-size: 11px; }
+.automation-selection-bar { display: grid; gap: 10px; margin-top: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--border)); border-radius: 11px; }
+.automation-selection-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.automation-selection-bar strong { font-size: 13px; color: var(--text); }
+.automation-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.automation-bulk-edit-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.bulk-edit-group { display: flex; align-items: center; gap: 5px; }
+.bulk-field { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-soft); font-weight: 600; }
+.bulk-field input, .bulk-field select, .bulk-new-group-input, .automation-bulk-days-row select { min-height: 28px; padding: 0 8px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 7px; font-size: 12px; }
+.bulk-new-group-input { width: 126px; }
+.automation-bulk-days-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.bulk-day-picker { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.bulk-day-picker span { min-width: 34px; min-height: 26px; padding: 0 6px; font-size: 10.5px; }
 .automation-list-tools { display: flex; align-items: flex-end; gap: 6px; }
 .automation-list-tools label { display: grid; gap: 3px; color: var(--text-muted); font-size: 10px; }
 .automation-list-tools select { min-height: 32px; padding: 0 28px 0 9px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 11px; }
@@ -46,8 +61,11 @@
 .automation-group-toggle > span { width: 34px; height: 20px; }
 .automation-group-toggle > span::after { top: 3px; left: 3px; width: 14px; height: 14px; }
 .automation-group-toggle input:checked + span::after { transform: translateX(14px); }
-.automation-card { display: grid; grid-template-columns: 68px minmax(150px, 1fr) minmax(122px, .68fr) minmax(112px, .6fr) auto; gap: 10px; align-items: center; min-width: 0; min-height: 62px; padding: 7px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; transition: border-color .15s ease, background .15s ease; }
+.automation-card { display: grid; grid-template-columns: 20px 68px minmax(140px, 1fr) minmax(118px, .65fr) minmax(108px, .58fr) auto; gap: 10px; align-items: center; min-width: 0; min-height: 62px; padding: 7px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
 .automation-card:hover { border-color: var(--border-strong); }
+.automation-card.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
+.automation-select-box { display: grid; place-items: center; cursor: pointer; }
+.automation-select-box input { width: 15px; height: 15px; cursor: pointer; }
 .automation-card.disabled { background: color-mix(in srgb, var(--surface) 76%, var(--bg)); }
 .automation-card.disabled .automation-content, .automation-card.disabled .automation-schedule, .automation-card.disabled .automation-meta-item { opacity: .58; }
 .automation-schedule { min-width: 0; display: grid; gap: 2px; padding-right: 9px; border-right: 1px solid var(--border); text-align: center; }
@@ -73,7 +91,7 @@
 .automation-icon-button:hover { color: var(--text); border-color: var(--accent); background: var(--panel-strong); }
 .automation-icon-button.danger:hover { color: var(--danger); border-color: var(--danger); }
 
-@media (max-width: 1240px) { .automation-card { grid-template-columns: 64px minmax(150px, 1fr) minmax(115px, .7fr) auto; }.automation-last-meta { display: none; } }
+@media (max-width: 1240px) { .automation-card { grid-template-columns: 20px 64px minmax(140px, 1fr) minmax(115px, .7fr) auto; }.automation-last-meta { display: none; } }
 @media (max-width: 1050px) { .automations-layout { grid-template-columns: 1fr; }.automation-form { position: static; }.automation-list-panel { min-height: 300px; } }
-@media (max-width: 700px) { .automation-list-header { align-items: stretch; flex-direction: column; }.automation-list-tools { justify-content: space-between; }.automation-list-tools label { flex: 1; }.automation-list-tools select { width: 100%; }.automation-card { grid-template-columns: 58px minmax(130px, 1fr) auto; gap: 8px; }.automation-next-meta, .automation-last-meta { display: none; }.day-picker { grid-template-columns: repeat(7, 1fr); }.automation-controls { gap: 5px; }.automation-icon-button { width: 28px; height: 28px; } }
-@media (max-width: 480px) { .automation-form, .automation-list-panel { padding: 10px; }.automation-card { grid-template-columns: 52px minmax(0, 1fr); }.automation-controls { grid-column: 1 / -1; justify-content: space-between; padding-top: 6px; border-top: 1px solid var(--border); }.automation-schedule strong { font-size: 17px; }.day-picker { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 700px) { .automation-list-header { align-items: stretch; flex-direction: column; }.automation-list-tools { justify-content: space-between; }.automation-list-tools label { flex: 1; }.automation-list-tools select { width: 100%; }.automation-card { grid-template-columns: 20px 58px minmax(120px, 1fr) auto; gap: 8px; }.automation-next-meta, .automation-last-meta { display: none; }.day-picker { grid-template-columns: repeat(7, 1fr); }.automation-controls { gap: 5px; }.automation-icon-button { width: 28px; height: 28px; } }
+@media (max-width: 480px) { .automation-form, .automation-list-panel { padding: 10px; }.automation-card { grid-template-columns: 20px 52px minmax(0, 1fr); }.automation-controls { grid-column: 1 / -1; justify-content: space-between; padding-top: 6px; border-top: 1px solid var(--border); }.automation-schedule strong { font-size: 17px; }.day-picker { grid-template-columns: repeat(4, 1fr); } }
